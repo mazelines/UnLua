@@ -29,11 +29,11 @@
 #include "UnLuaLegacy.h"
 #include "UnLuaLib.h"
 #include "UnLuaSettings.h"
-#include "lstate.h"
+#include "LuaInternals.h"
 
 namespace UnLua
 {
-    constexpr EInternalObjectFlags AsyncObjectFlags = EInternalObjectFlags::AsyncLoading | EInternalObjectFlags::Async;
+    constexpr EInternalObjectFlags AsyncObjectFlags = EInternalObjectFlags_AsyncLoading | EInternalObjectFlags::Async;
 
     TMap<lua_State*, FLuaEnv*> FLuaEnv::AllEnvs;
     FLuaEnv::FOnCreated FLuaEnv::OnCreated;
@@ -85,10 +85,14 @@ namespace UnLua
         // https://github.com/Tencent/UnLua/issues/534
         const auto Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Binaries/Win64"));
         FPlatformProcess::PushDllDirectory(*Dir);
-        L = lua_newstate(GetLuaAllocator(), nullptr);
-        FPlatformProcess::PopDllDirectory(*Dir);
+#endif
+#if LUA_VERSION_NUM >= 505
+        L = lua_newstate(GetLuaAllocator(), nullptr, luaL_makeseed(nullptr));
 #else
         L = lua_newstate(GetLuaAllocator(), nullptr);
+#endif
+#if PLATFORM_WINDOWS
+        FPlatformProcess::PopDllDirectory(*Dir);
 #endif
 
         AllEnvs.Add(L, this);
@@ -132,7 +136,9 @@ namespace UnLua
         }
         else
         {
-#if 504 == LUA_VERSION_NUM
+#if LUA_VERSION_NUM >= 505
+            lua_gc(L, LUA_GCGEN);
+#elif LUA_VERSION_NUM == 504
             lua_gc(L, LUA_GCGEN, 0, 0);
 #else
             // default Lua GC config in UnLua
@@ -207,18 +213,27 @@ namespace UnLua
         return AllEnvs;
     }
 
+    static lua_State* GetMainThread(const lua_State* L)
+    {
+#if LUA_VERSION_NUM >= 505
+        return mainthread(G(L));
+#else
+        return G(L)->mainthread;
+#endif
+    }
+
     FLuaEnv* FLuaEnv::FindEnv(const lua_State* L)
     {
         if (!L)
             return nullptr;
 
-        const auto MainThread = G(L)->mainthread;
+        const auto MainThread = GetMainThread(L);
         return AllEnvs.FindRef(MainThread);
     }
 
     FLuaEnv& FLuaEnv::FindEnvChecked(const lua_State* L)
     {
-        return *AllEnvs.FindChecked(G(L)->mainthread);
+        return *AllEnvs.FindChecked(GetMainThread(L));
     }
 
     void FLuaEnv::Start(const TMap<FString, UObject*>& Args)
@@ -463,7 +478,7 @@ namespace UnLua
             return;
 
         lua_State* Thread = *ThreadPtr;
-#if 504 == LUA_VERSION_NUM
+#if LUA_VERSION_NUM >= 504
         int NResults = 0;
         int32 Status = lua_resume(Thread, L, 0, &NResults);
 #else

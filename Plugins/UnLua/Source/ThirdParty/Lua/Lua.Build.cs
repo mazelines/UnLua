@@ -397,7 +397,7 @@ public class Lua : ModuleRules
         string version;
         if (config.GetString(section, "LuaVersion", out version))
             return version;
-        return "lua-5.4.3";
+        return "lua-5.5.1";
     }
 
     private void EnsureDirectoryExists(string fileName)

@@ -84,7 +84,7 @@ public:
 
     /** Use the specified lua version. (Requires restart to take effect) */
     UPROPERTY(config, EditAnywhere, Category = "Build")
-    FString LuaVersion = TEXT("lua-5.4.3");
+    FString LuaVersion = TEXT("lua-5.5.1");
 
     /** Create UE4 global table on lua env. (Requires restart to take effect) */
     UPROPERTY(config, EditAnywhere, Category = "Legacy")

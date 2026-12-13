@@ -110,7 +110,7 @@
 
 ### 自定义Lua版本
 
-默认为`lua-5.4.3`，可以自行修改为`lua-5.4.4`或其他自定义版本。会在编译工程时使用`Plugins/UnLua/Source/ThirdParty/Lua`下对应名称目录的源码。
+默认为`lua-5.5.1`，可以自行修改为其他自定义版本。会在编译工程时使用`Plugins/UnLua/Source/ThirdParty/Lua`下对应名称目录的源码。
 
 *注：重启编译后生效*
 

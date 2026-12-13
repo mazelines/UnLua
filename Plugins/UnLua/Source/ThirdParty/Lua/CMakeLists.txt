@@ -12,7 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and limitations under the License.
 
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.10)
 
 project(Lua)
 
@@ -20,7 +20,7 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 
 if(NOT LUA_VERSION)
-    set(LUA_VERSION "lua-5.4.3")
+    set(LUA_VERSION "lua-5.5.1")
 endif()
 
 set(LUA_IDSIZE 256 CACHE STRING "gives the maximum size for the description of the source of a function in debug information.")

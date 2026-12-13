@@ -101,7 +101,7 @@ public class UnLua : ModuleRules
         loadBoolConfig("bLegacyBlueprintPath", "UNLUA_LEGACY_BLUEPRINT_PATH", false);
         loadBoolConfig("bLegacyAllowUTF8WithBOM", "UNLUA_LEGACY_ALLOW_BOM", false);
         loadBoolConfig("bLegacyArgsPassing", "UNLUA_LEGACY_ARGS_PASSING", true);
-        loadStringConfig("LuaVersion", "UNLUA_LUA_VERSION", "lua-5.4.3");
+        loadStringConfig("LuaVersion", "UNLUA_LUA_VERSION", "lua-5.5.1");
 
         string hotReloadMode;
         if (!config.GetString(section, "HotReloadMode", out hotReloadMode))
