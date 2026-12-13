@@ -102,6 +102,8 @@ void FUnLuaTestBase::TearDown()
     if (InstantTest())
     {
         const auto World = GetWorld();
+        World->EndPlay(EEndPlayReason::Quit);
+        GameInstance->Shutdown();
         GEngine->DestroyWorldContext(World);
         World->DestroyWorld(false);
         UnLua::Shutdown();

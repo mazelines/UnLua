@@ -14,7 +14,6 @@
 
 #include "LuaOverridesClass.h"
 #include "LuaFunction.h"
-#include "Misc/EngineVersionComparison.h"
 
 ULuaOverridesClass* ULuaOverridesClass::Create(UClass* Class)
 {
@@ -67,25 +66,16 @@ void ULuaOverridesClass::AddToOwner()
     if (!Class)
         return;
 
-#if UE_VERSION_NEWER_THAN(5, 2, 1)
-    auto ChildrenPtr = Class->Children.Get();
-
-    auto Field = &ChildrenPtr;
-#else
-    auto Field = &(Class->Children);
-#endif
-    while (*Field)
+    UField* Tail = Class->Children;
+    if (!Tail)
+        Class->Children = this;
+    else
     {
-        if (*Field == this)
-        {
-            Field = nullptr;
-            break;
-        }
-        Field = &(*Field)->Next;
+        while (Tail != this && Tail->Next)
+            Tail = Tail->Next;
+        if (Tail != this)
+            Tail->Next = this;
     }
-
-    if (Field)
-        *Field = this;
 
     if (Class->IsRooted() || GUObjectArray.IsDisregardForGC(Class))
         AddToRoot();
@@ -97,21 +87,19 @@ void ULuaOverridesClass::RemoveFromOwner()
     if (!Class)
         return;
 
-#if UE_VERSION_NEWER_THAN(5, 2, 1)
-    auto ChildrenPtr = Class->Children.Get();
-
-    auto Field = &ChildrenPtr;
-#else
-    auto Field = &Class->Children;
-#endif
-    while (*Field)
+    UField* Previous = nullptr;
+    for (UField* Field = Class->Children; Field; Field = Field->Next)
     {
-        if (*Field == this)
+        if (Field == this)
         {
-            *Field = nullptr;
+            if (Previous)
+                Previous->Next = Next;
+            else
+                Class->Children = Next;
+            Next = nullptr;
             break;
         }
-        Field = &(*Field)->Next;
+        Previous = Field;
     }
 
     if (!Class->IsRooted() && !GUObjectArray.IsDisregardForGC(Class))

@@ -40,6 +40,7 @@ static void Run(TFunction<void(lua_State*, UWorld*)> Test)
     Test(L, World);
 
     // TearDown
+    World->EndPlay(EEndPlayReason::Quit);
     GEngine->DestroyWorldContext(World);
     World->DestroyWorld(false);
     UnLua::Shutdown();

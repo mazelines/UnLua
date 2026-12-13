@@ -21,7 +21,12 @@
 #include "GameFramework/Character.h"
 #include "UnLua.h"
 #include "UnLuaInterface.h"
+#include "Misc/AutomationTest.h"
 #include "UnLuaTestHelpers.generated.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+constexpr auto UnLuaSpecFlags = EAutomationTestFlags::ProductFilter | EAutomationTestFlags_ApplicationContextMask;
+#endif
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FUnLuaTestSimpleEvent);
 
