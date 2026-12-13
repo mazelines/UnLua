@@ -19,7 +19,9 @@ public class TPSProjectServerTarget : TargetRules
     public TPSProjectServerTarget(TargetInfo Target) : base(Target)
     {
         Type = TargetType.Server;
-        DefaultBuildSettings = BuildSettingsVersion.V2;
+        // UE 5.5 native settings: C++20 + strict conformance, matching the engine build
+        DefaultBuildSettings = BuildSettingsVersion.V5;
+        IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_5;
         ExtraModuleNames.Add("TPSProject");
     }
 }

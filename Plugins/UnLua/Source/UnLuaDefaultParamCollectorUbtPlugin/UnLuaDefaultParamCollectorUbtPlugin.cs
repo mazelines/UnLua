@@ -57,15 +57,16 @@ namespace UnLuaDefaultParamCollectorUbtPlugin
 
         private void Generate()
         {
-            foreach (UhtPackage package in Session.Packages)
+            // UE 5.5: Session.Packages was replaced by Session.Modules (UhtModule wraps the UHT manifest module)
+            foreach (UhtModule module in Session.Modules)
             {
-                var moduleType = package.Module.ModuleType;
-                ParseModule(package.Module.Name, moduleType, package.Module.OutputDirectory);
+                var moduleType = module.Module.ModuleType;
+                ParseModule(module.Module.Name, moduleType, module.Module.OutputDirectory);
                 if (moduleType != UHTModuleType.EngineRuntime && moduleType != UHTModuleType.GameRuntime)
                 {
                     continue;
                 }
-                QueueClassExports(package, package);
+                QueueClassExports(module.ScriptPackage, module.ScriptPackage);
             }
             
             // Wait for all the classes to export
