@@ -20,9 +20,8 @@ public class TPSProjectTarget : TargetRules
     public TPSProjectTarget(TargetInfo Target) : base(Target)
     {
         Type = TargetType.Game;
-        // UE 5.5 native settings: C++20 + strict conformance, matching the engine build
-        DefaultBuildSettings = BuildSettingsVersion.V5;
-        IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_5;
+        DefaultBuildSettings = BuildSettingsVersion.V8;
+        IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_9;
         ExtraModuleNames.AddRange(
             new string[]
             {

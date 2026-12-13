@@ -344,7 +344,7 @@ namespace UnLuaDefaultParamCollectorUbtPlugin
                 }
                 else
                 {
-                    GeneratedContentBuilder.AppendFormat("PC->Parameters.Add(TEXT(\"{0}\"), new FNameParamValue(FName(\"{1}\")));\r\n", property.SourceName, valueStr);
+                    GeneratedContentBuilder.AppendFormat("PC->Parameters.Add(TEXT(\"{0}\"), new FNameParamValue(FName(\"{1}\")));\r\n", property.SourceName, EscapeLiteral(valueStr));
                 }
             }
             else if (property is UhtTextProperty)
@@ -356,13 +356,13 @@ namespace UnLuaDefaultParamCollectorUbtPlugin
                 }
                 else
                 {
-                    GeneratedContentBuilder.AppendFormat("PC->Parameters.Add(TEXT(\"{0}\"), new FTextParamValue(FText::FromString(TEXT(\"{1}\"))));\r\n", property.SourceName, valueStr);
+                    GeneratedContentBuilder.AppendFormat("PC->Parameters.Add(TEXT(\"{0}\"), new FTextParamValue(FText::FromString(TEXT(\"{1}\"))));\r\n", property.SourceName, EscapeLiteral(valueStr));
                 }
             }
             else if (property is UhtStrProperty)
             {
                 PreAddProperty(classObj, function);
-                GeneratedContentBuilder.AppendFormat("PC->Parameters.Add(TEXT(\"{0}\"), new FStringParamValue(TEXT(\"{1}\")));\r\n", property.SourceName, valueStr);
+                GeneratedContentBuilder.AppendFormat("PC->Parameters.Add(TEXT(\"{0}\"), new FStringParamValue(TEXT(\"{1}\")));\r\n", property.SourceName, EscapeLiteral(valueStr));
             }
             else if (property is UhtArrayProperty)
             {
@@ -395,14 +395,18 @@ namespace UnLuaDefaultParamCollectorUbtPlugin
             }
         }
 
+        private static string EscapeLiteral(string value)
+        {
+            return value.Replace("\\", "\\\\").Replace("\"", "\\\"")
+                .Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t");
+        }
+
         private static bool FindDefaultValueString(UhtMetaData metaData, UhtProperty property, out string value)
         {
-            var hasValue = metaData.TryGetValue(property.SourceName, out string? tempValue);
-            if (!hasValue)
-            {
-                var cppKey = "CPP_Default_" + property.SourceName;
-                hasValue = metaData.TryGetValue(cppKey, out tempValue);
-            }
+            var hasValue = metaData.TryGetValue("CPP_Default_" + property.SourceName, out string? tempValue);
+            // UHT stores the function's documentation under the key "Comment".
+            if (!hasValue && !property.SourceName.Equals("Comment", StringComparison.OrdinalIgnoreCase))
+                hasValue = metaData.TryGetValue(property.SourceName, out tempValue);
             value = tempValue ?? string.Empty;
             return hasValue;
         }

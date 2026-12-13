@@ -31,7 +31,7 @@ static void Run(TFunction<void(lua_State*, UWorld*)> Test)
     const FURL URL;
     World->InitializeActorsForPlay(URL);
     World->BeginPlay();
-    World->bBegunPlay = true;
+    World->SetBegunPlay(true);
 
     UnLua::PushUObject(L, World);
     lua_setglobal(L, "World");
@@ -46,6 +46,33 @@ static void Run(TFunction<void(lua_State*, UWorld*)> Test)
     UnLua::Shutdown();
 }
 
+static void CheckActorBinding(FAutomationTestBase& Test, lua_State* L, UWorld* World, const char* SpawnChunk)
+{
+    if (!Test.TestTrue(TEXT("Spawn test actor"), UnLua::RunChunk(L, SpawnChunk)))
+        return;
+
+    lua_getglobal(L, "G_Actor");
+    auto* Actor = Cast<AActor>(UnLua::GetUObject(L, -1));
+    lua_pop(L, 1);
+    if (!Test.TestNotNull(TEXT("Bound actor"), Actor))
+        return;
+
+    // UE 5.9 can compile the fixture Blueprint without Tick because only Lua implements it.
+    if (!Actor->PrimaryActorTick.bCanEverTick)
+    {
+        Actor->RegisterAllActorTickFunctions(false, false);
+        Actor->PrimaryActorTick.bCanEverTick = true;
+        Actor->RegisterAllActorTickFunctions(true, false);
+    }
+    World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+
+    if (!Test.TestTrue(TEXT("Run Lua binding checks"), UnLua::RunChunk(L, "return G_Actor:RunTest()")))
+        return;
+    const char* Error = lua_tostring(L, -1);
+    if (Test.TestNotNull(TEXT("Lua result"), Error))
+        Test.TestEqual(TEXT("Binding errors"), FString(UTF8_TO_TCHAR(Error)), FString());
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUnLuaTest_StaticBinding, TEXT("UnLua.API.Binding.Static 静态绑定，继承UnLuaInterface::GetModuleName指定脚本路径"),
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter);
 
@@ -57,18 +84,7 @@ bool FUnLuaTest_StaticBinding::RunTest(const FString& Parameters)
                     local ActorClass = UE.UClass.Load('/UnLuaTestSuite/Tests/Binding/BP_UnLuaTestActor_StaticBinding.BP_UnLuaTestActor_StaticBinding_C')
                     G_Actor = World:SpawnActor(ActorClass)
                 )";
-        UnLua::RunChunk(L, Chunk1);
-
-
-        World->Tick(LEVELTICK_All, SMALL_NUMBER);
-
-        const char* Chunk2 = R"(
-                return G_Actor:RunTest()
-                )";
-        UnLua::RunChunk(L, Chunk2);
-
-        const auto Error = lua_tostring(L, -1);
-        TEST_EQUAL(Error, "");
+        CheckActorBinding(*this, L, World, Chunk1);
     });
 
     return true;
@@ -85,18 +101,7 @@ bool FUnLuaTest_DynamicBinding::RunTest(const FString& Parameters)
                     local Transform = UE.FTransform()
                     G_Actor = World:SpawnActor(ActorClass, Transform, UE.ESpawnActorCollisionHandlingMethod.AlwaysSpawn, nil, nil, 'Tests.Binding.BP_UnLuaTestActor')
                 )";
-        UnLua::RunChunk(L, Chunk1);
-
-
-        World->Tick(LEVELTICK_All, SMALL_NUMBER);
-
-        const char* Chunk2 = R"(
-                return G_Actor:RunTest()
-                )";
-        UnLua::RunChunk(L, Chunk2);
-
-        const auto Error = lua_tostring(L, -1);
-        TEST_EQUAL(Error, "");
+        CheckActorBinding(*this, L, World, Chunk1);
     });
     return true;
 }
@@ -114,17 +119,7 @@ bool FUnLuaTest_ConflictedBinding::RunTest(const FString& Parameters)
                     local Transform = UE.FTransform()
                     G_Actor = World:SpawnActor(ActorClass, Transform, UE.ESpawnActorCollisionHandlingMethod.AlwaysSpawn, nil, nil, 'Tests.Binding.Foo')
                 )";
-        UnLua::RunChunk(L, Chunk1);
-
-        World->Tick(LEVELTICK_All, SMALL_NUMBER);
-
-        const char* Chunk2 = R"(
-                return G_Actor:RunTest()
-                )";
-        UnLua::RunChunk(L, Chunk2);
-
-        const auto Error = lua_tostring(L, -1);
-        TEST_EQUAL(Error, "");
+        CheckActorBinding(*this, L, World, Chunk1);
     });
     return true;
 }
@@ -139,17 +134,7 @@ bool FUnLuaTest_MultipleBinding::RunTest(const FString& Parameters)
                     local ActorClass = UE.UClass.Load('/UnLuaTestSuite/Tests/Binding/BP_UnLuaTestActor_StaticBindingChild.BP_UnLuaTestActor_StaticBindingChild_C')
                     G_Actor = World:SpawnActor(ActorClass)
                 )";
-        UnLua::RunChunk(L, Chunk1);
-
-        World->Tick(LEVELTICK_All, SMALL_NUMBER);
-
-        const char* Chunk2 = R"(
-                return G_Actor:RunTest()
-                )";
-        UnLua::RunChunk(L, Chunk2);
-
-        const auto Error = lua_tostring(L, -1);
-        TEST_EQUAL(Error, "");
+        CheckActorBinding(*this, L, World, Chunk1);
     });
 
     return true;
@@ -171,7 +156,7 @@ bool FUnLuaTest_Overridden::RunTest(const FString& Parameters)
         World->Tick(LEVELTICK_All, SMALL_NUMBER);
 
         const auto Actual = lua_tostring(L, -1);
-        TEST_EQUAL(Actual, "BP ABC Lua");
+        TEST_EQUAL(FString(UTF8_TO_TCHAR(Actual)), TEXT("BP ABC Lua"));
     });
 
     return true;

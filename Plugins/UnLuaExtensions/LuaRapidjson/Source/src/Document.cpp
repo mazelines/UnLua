@@ -21,7 +21,16 @@
 #pragma push_macro("check")
 #undef check
 
-using namespace  rapidjson;
+using rapidjson::Document;
+using rapidjson::FileWriteStream;
+using rapidjson::GetParseError_En;
+using rapidjson::IStreamWrapper;
+using rapidjson::Pointer;
+using rapidjson::PrettyWriter;
+using rapidjson::StringBuffer;
+using rapidjson::Value;
+using rapidjson::Writer;
+using rapidjson::kParseErrorNone;
 
 template<>
 const char* const Userdata<Document>::metatable()
@@ -54,7 +63,7 @@ Document* Userdata<Document>::construct(lua_State * L)
 
 
 static int pushParseResult(lua_State* L, Document* doc) {
-	ParseErrorCode err = doc->GetParseError();
+	const auto err = doc->GetParseError();
 	if (err != kParseErrorNone) {
 		lua_pushnil(L);
 		lua_pushfstring(L, "%s (at Offset %d)", GetParseError_En(err), doc->GetErrorOffset());
