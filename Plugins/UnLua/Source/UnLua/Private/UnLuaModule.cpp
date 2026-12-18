@@ -269,8 +269,24 @@ namespace UnLua
                     // array removals and clears without importing unrelated plugin settings.
                     FConfigFile Inherited;
                     Inherited.Add(SectionName, *Legacy);
-                    FConfigCacheIni::LoadLocalIniFile(Inherited, *ConfigName, true);
-                    if (const auto* Branch = GConfig->FindBranch(NAME_None, SettingsIni))
+                    const auto* Branch = GConfig->FindBranch(NAME_None, SettingsIni);
+                    if (Branch && Branch->CommandLineOverrides.Num() > 0)
+                    {
+                        // UE 5.9 switches local loads to replay mode for command-line overrides,
+                        // replacing the destination. Replay the actual static files on the legacy seed.
+                        for (const auto& Layer : Branch->Hierarchy)
+                        {
+                            const FString Filename(Layer.Value);
+                            if (const auto* Cached = Branch->StaticLayers.Find(Filename))
+                                Inherited.ApplyFile(Cached);
+                            else
+                                Inherited.Combine(Filename);
+                        }
+                    }
+                    else
+                        FConfigCacheIni::LoadLocalIniFile(Inherited, *ConfigName, true);
+
+                    if (Branch)
                     {
                         for (const FConfigCommandStream* Layer : Branch->DynamicLayers)
                             Inherited.ApplyFile(Layer);
