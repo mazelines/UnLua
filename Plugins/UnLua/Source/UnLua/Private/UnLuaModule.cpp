@@ -24,6 +24,8 @@
 #endif
 
 #include "Engine/World.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Guid.h"
 #include "UnLuaModule.h"
 #include "DefaultParamCollection.h"
 #include "GameDelegates.h"
@@ -249,11 +251,82 @@ namespace UnLua
             Section->OnModified().BindRaw(this, &FUnLuaModule::OnSettingsModified);
 #endif
 
-#if ENGINE_MAJOR_VERSION >=5 && !WITH_EDITOR
-            // UE5下打包后没有从{PROJECT}/Config/DefaultUnLua.ini加载，这里强制刷新一下
-            FString UnLuaIni = TEXT("UnLua");
-            GConfig->LoadGlobalIniFile(UnLuaIni, *UnLuaIni, nullptr, true);
-            UUnLuaSettings::StaticClass()->GetDefaultObject()->ReloadConfig();
+#if ENGINE_MAJOR_VERSION >= 5
+            auto* SettingsClass = UUnLuaSettings::StaticClass();
+            const FString ConfigName = SettingsClass->ClassConfigName.ToString();
+            const FString SettingsIni = SettingsClass->GetConfigName();
+
+            auto* Defaults = GetMutableDefault<UUnLuaSettings>();
+            const FString SectionName = SettingsClass->GetPathName();
+            FString InheritedIni;
+            FString LegacyIni;
+            if (GConfig->LoadGlobalIniFile(LegacyIni, TEXT("UnLua")))
+            {
+#if ENGINE_MAJOR_VERSION > 5 || ENGINE_MINOR_VERSION >= 5
+                if (const auto* Legacy = GConfig->GetSection(*SectionName, false, LegacyIni))
+                {
+                    // Replay the class hierarchy over just the legacy class section. This also honors
+                    // array removals and clears without importing unrelated plugin settings.
+                    FConfigFile Inherited;
+                    Inherited.Add(SectionName, *Legacy);
+                    FConfigCacheIni::LoadLocalIniFile(Inherited, *ConfigName, true);
+                    if (const auto* Branch = GConfig->FindBranch(NAME_None, SettingsIni))
+                    {
+                        for (const FConfigCommandStream* Layer : Branch->DynamicLayers)
+                            Inherited.ApplyFile(Layer);
+                        // Replay the same higher layers without the legacy defaults as a reference.
+                        FConfigFile Canonical;
+                        if (Branch->ReplayMethod == EBranchReplayMethod::NoReplay)
+                            FConfigCacheIni::LoadLocalIniFile(Canonical, *ConfigName, true);
+                        else if (const auto* Combined = Branch->FinalCombinedLayers.FindSection(SectionName))
+                            Canonical.Add(SectionName, *Combined);
+
+                        for (FConfigFile* File : { &Inherited, &Canonical })
+                        {
+                            File->ApplyFile(&Branch->SavedLayer);
+                            File->ApplyFile(&Branch->CommandLineOverrides);
+                            File->ApplyFile(&Branch->RuntimeChanges);
+                        }
+
+                        // Direct GConfig edits need not appear in a replayable layer. Replace only
+                        // changed keys so untouched arrays still inherit legacy adds and removals.
+                        const auto* Replayed = Canonical.FindSection(SectionName);
+                        const auto* Live = Branch->InMemoryFile.FindSection(SectionName);
+                        TSet<FName> Keys;
+                        if (Replayed)
+                            Replayed->GetKeys(Keys);
+                        if (Live)
+                            for (const auto& Entry : *Live)
+                                Keys.Add(Entry.Key);
+
+                        for (FName Key : Keys)
+                        {
+                            TArray<FConfigValue> ReplayedValues, LiveValues;
+                            if (Replayed)
+                                Replayed->MultiFind(Key, ReplayedValues, true);
+                            if (Live)
+                                Live->MultiFind(Key, LiveValues, true);
+                            if (ReplayedValues != LiveValues)
+                            {
+                                Inherited.RemoveKeyFromSection(*SectionName, Key);
+                                for (const FConfigValue& Value : LiveValues)
+                                    Inherited.AddToSection(*SectionName, Key, Value.GetSavedValueForWriting());
+                            }
+                        }
+                    }
+
+                    // UObject imports reflected config properties by cache filename.
+                    InheritedIni = SettingsIni + TEXT(".") + FGuid::NewGuid().ToString() + TEXT(".ini");
+                    Inherited.NoSave = true;
+                    GConfig->SetFile(InheritedIni, &Inherited);
+                }
+#else
+                Defaults->LoadConfig(SettingsClass, *LegacyIni);
+#endif
+            }
+            Defaults->ReloadConfig(SettingsClass, InheritedIni.IsEmpty() ? *SettingsIni : *InheritedIni);
+            if (!InheritedIni.IsEmpty())
+                GConfig->UnloadFile(InheritedIni);
 #endif
 
             auto& Settings = *GetDefault<UUnLuaSettings>();
