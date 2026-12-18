@@ -17,6 +17,10 @@
 #include "pb.h"
 
 extern "C" int luaopen_pb(lua_State *L);
+extern "C" int luaopen_pb_io(lua_State *L);
+extern "C" int luaopen_pb_conv(lua_State *L);
+extern "C" int luaopen_pb_buffer(lua_State *L);
+extern "C" int luaopen_pb_slice(lua_State *L);
 extern "C" int luaopen_pb_unsafe(lua_State *L);
 
 void FLuaProtobufModule::StartupModule()
@@ -32,6 +36,10 @@ void FLuaProtobufModule::ShutdownModule()
 void FLuaProtobufModule::OnLuaEnvCreated(UnLua::FLuaEnv& Env)
 {
     Env.AddBuiltInLoader(TEXT("pb"), luaopen_pb);
+    Env.AddBuiltInLoader(TEXT("pb.io"), luaopen_pb_io);
+    Env.AddBuiltInLoader(TEXT("pb.conv"), luaopen_pb_conv);
+    Env.AddBuiltInLoader(TEXT("pb.buffer"), luaopen_pb_buffer);
+    Env.AddBuiltInLoader(TEXT("pb.slice"), luaopen_pb_slice);
     Env.AddBuiltInLoader(TEXT("pb.unsafe"), luaopen_pb_unsafe);
     Env.DoString("UnLua.PackagePath = UnLua.PackagePath .. ';/Plugins/UnLuaExtensions/LuaProtobuf/Content/Script/?.lua'");
 }
